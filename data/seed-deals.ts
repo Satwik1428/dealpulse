@@ -1,13 +1,16 @@
+import "server-only";
+import { hasHindsightCredentials } from "@/lib/server/hindsight/client";
+import { retainInteractionMemory } from "@/lib/server/hindsight/retain";
 import {
   createDeal,
-  createInteraction,
   createStakeholder,
   getDealById,
+} from "@/lib/server/repositories/deals.repository";
+import {
+  createInteraction,
   getInteractionById,
   listInteractionsForDeal,
-} from "@/lib/database/queries";
-import { hasHindsightCredentials } from "@/lib/hindsight/client";
-import { retainInteractionMemory } from "@/lib/hindsight/retain";
+} from "@/lib/server/repositories/interactions.repository";
 import type { DealStage, DealStatus, StakeholderInfluence } from "@/types/deal";
 import type { InteractionType } from "@/types/interaction";
 

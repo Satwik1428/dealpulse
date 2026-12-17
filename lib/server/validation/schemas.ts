@@ -1,3 +1,4 @@
+import "server-only";
 import { z } from "zod";
 import { DEAL_STAGES, DEAL_STATUSES, STAKEHOLDER_INFLUENCES } from "@/types/deal";
 import { INTERACTION_TYPES } from "@/types/interaction";
@@ -73,4 +74,9 @@ export const intelligenceToolSchema = z.object({
     "next_best_action",
   ]),
   focusQuery: z.string().trim().max(1000).optional(),
+});
+
+export const chatRequestSchema = z.object({
+  dealId: z.string().trim().min(1, "Deal ID is required"),
+  message: z.string().trim().min(2, "Please enter a question or prompt").max(4000),
 });

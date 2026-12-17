@@ -1,3 +1,4 @@
+import "server-only";
 import type { Deal } from "@/types/deal";
 import type { Interaction } from "@/types/interaction";
 import type { IntelligenceToolType } from "@/types/memory";
@@ -18,6 +19,29 @@ export function formatSingleInteractionContext(
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+export function formatDealContextSummary(
+  deal: Deal,
+  latestInteraction: Interaction | null,
+): string {
+  const base = [
+    `Account: ${deal.company} — ${deal.name}`,
+    `Stage: ${deal.stage} | Status: ${deal.status} | Value: ${deal.currency} ${deal.value}`,
+    `Primary Contact: ${deal.primaryContactName}${
+      deal.primaryContactRole ? ` (${deal.primaryContactRole})` : ""
+    }`,
+    deal.summary ? `Deal Summary: ${deal.summary}` : "",
+    deal.nextAction ? `Current Next Action: ${deal.nextAction}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  if (!latestInteraction) return base;
+  return `${base}\n\nLatest Interaction:\n${formatSingleInteractionContext(
+    deal,
+    latestInteraction,
+  )}`;
 }
 
 export function buildComparisonQuery(

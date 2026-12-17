@@ -4,12 +4,10 @@ import { Suspense } from "react";
 import { IntelligenceWorkbench } from "@/components/intelligence/intelligence-workbench";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { WorkspaceSkeleton } from "@/components/ui/skeletons";
-import {
-  listDealsWithStats,
-  listInteractionsForDeal,
-  listRecommendationsForDeal,
-} from "@/lib/database/queries";
-import { checkHindsightHealth } from "@/lib/hindsight/health";
+import { checkHindsightHealth } from "@/lib/server/hindsight/health";
+import { listDeals } from "@/lib/server/services/deal.service";
+import { listInteractionsForDeal } from "@/lib/server/repositories/interactions.repository";
+import { listRecommendationsForDeal } from "@/lib/server/repositories/memory-operations.repository";
 import type { Interaction } from "@/types/interaction";
 import type { RecommendationRecord } from "@/types/memory";
 
@@ -27,7 +25,7 @@ async function IntelligenceContent({
   await connection();
   const { dealId } = await searchParamsPromise;
   const [deals, health] = await Promise.all([
-    Promise.resolve(listDealsWithStats()),
+    Promise.resolve(listDeals()),
     checkHindsightHealth(),
   ]);
 

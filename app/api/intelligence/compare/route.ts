@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { runBeforeAfterComparison } from "@/lib/agent/orchestrator";
+import { runBeforeAfterComparison } from "@/lib/server/orchestration/dealpulse-agent";
+import { compareRequestSchema } from "@/lib/server/validation/schemas";
 import { handleApiError } from "@/lib/utils/api-error";
-import { compareRequestSchema } from "@/lib/validation/schemas";
 
 export async function POST(request: NextRequest) {
   try {

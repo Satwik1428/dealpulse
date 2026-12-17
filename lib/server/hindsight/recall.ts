@@ -1,11 +1,12 @@
+import "server-only";
+import { ensureDealBank } from "@/lib/server/hindsight/banks";
+import { getHindsightClient } from "@/lib/server/hindsight/client";
+import { classifyHindsightError } from "@/lib/server/hindsight/errors";
+import { recordActivityEvent } from "@/lib/server/repositories/activity.repository";
 import {
   completeMemoryOperation,
   createMemoryOperation,
-  recordActivityEvent,
-} from "@/lib/database/queries";
-import { ensureDealBank } from "@/lib/hindsight/banks";
-import { getHindsightClient } from "@/lib/hindsight/client";
-import { classifyHindsightError } from "@/lib/hindsight/errors";
+} from "@/lib/server/repositories/memory-operations.repository";
 import type { Deal } from "@/types/deal";
 import type {
   RecallExecutionResult,

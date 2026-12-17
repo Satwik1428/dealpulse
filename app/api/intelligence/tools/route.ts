@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { runSalesIntelligenceTool } from "@/lib/agent/orchestrator";
+import { runSalesIntelligenceTool } from "@/lib/server/orchestration/dealpulse-agent";
+import { intelligenceToolSchema } from "@/lib/server/validation/schemas";
 import { handleApiError } from "@/lib/utils/api-error";
-import { intelligenceToolSchema } from "@/lib/validation/schemas";
 
 export async function POST(request: NextRequest) {
   try {

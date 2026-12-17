@@ -1,11 +1,7 @@
-if (typeof window !== "undefined") {
-  throw new Error("lib/hindsight/client must only be imported on the server.");
-}
-
+import "server-only";
 import { HindsightClient } from "@vectorize-io/hindsight-client";
-import { HindsightServiceError } from "@/lib/hindsight/errors";
-
-export const DEFAULT_HINDSIGHT_API_URL = "https://api.hindsight.vectorize.io";
+import { getServerEnv } from "@/lib/server/config/env";
+import { HindsightServiceError } from "@/lib/server/hindsight/errors";
 
 export interface HindsightClientLike {
   getVersion: HindsightClient["getVersion"];
@@ -19,18 +15,10 @@ export interface HindsightClientLike {
 
 declare global {
   var __dealpulseHindsightClient: HindsightClientLike | undefined;
-  var __dealpulseHindsightUrl: string | undefined;
-  var __dealpulseHindsightKeyPresent: boolean | undefined;
-}
-
-export function getHindsightApiUrl(): string {
-  const configured = process.env.HINDSIGHT_API_URL?.trim();
-  return configured && configured.length > 0 ? configured : DEFAULT_HINDSIGHT_API_URL;
 }
 
 export function hasHindsightCredentials(): boolean {
-  const key = process.env.HINDSIGHT_API_KEY?.trim();
-  return Boolean(key && key.length > 0);
+  return Boolean(getServerEnv().HINDSIGHT_API_KEY);
 }
 
 export function getHindsightClient(): HindsightClientLike {
@@ -38,8 +26,8 @@ export function getHindsightClient(): HindsightClientLike {
     return globalThis.__dealpulseHindsightClient;
   }
 
-  const apiKey = process.env.HINDSIGHT_API_KEY?.trim();
-  if (!apiKey) {
+  const env = getServerEnv();
+  if (!env.HINDSIGHT_API_KEY) {
     throw new HindsightServiceError({
       operation: "config",
       code: "MISSING_CREDENTIALS",
@@ -49,18 +37,17 @@ export function getHindsightClient(): HindsightClientLike {
     });
   }
 
-  const baseUrl = getHindsightApiUrl();
   const client = new HindsightClient({
-    baseUrl,
-    apiKey,
+    baseUrl: env.HINDSIGHT_API_URL,
+    apiKey: env.HINDSIGHT_API_KEY,
   });
 
   globalThis.__dealpulseHindsightClient = client;
-  globalThis.__dealpulseHindsightUrl = baseUrl;
-  globalThis.__dealpulseHindsightKeyPresent = true;
   return client;
 }
 
-export function setHindsightClientForTests(mockClient: HindsightClientLike | undefined): void {
+export function setHindsightClientForTests(
+  mockClient: HindsightClientLike | undefined,
+): void {
   globalThis.__dealpulseHindsightClient = mockClient;
 }

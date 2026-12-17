@@ -22,7 +22,8 @@ DealPulse solves this by pairing a relational operational database with isolated
 
 ## Key Features
 
-- **Editorial Deal Workspace (`/workspace`, `/deals`, `/deals/[id]`):** Manage active opportunities, stages, deal values, stakeholders, next actions, and per-deal Hindsight bank status.
+- **Chat-First Memory Workspace (`/workspace`):** Focused two-column interface pairing **DealPulse Sales Chat** (with 6 quick-action prompts, Ask vs. Log & Retain mode switching, and an inline Before/After Memory Proof drawer) with a live **Hindsight Memory Inspector** that updates immediately after recall, chat, retention, or retry operations.
+- **Full Pipeline & Deal Management (`/deals`, `/deals/[id]`):** Manage active opportunities, stages, deal values, stakeholders, next actions, and per-deal Hindsight bank status.
 - **Interaction Logger (`/interactions`):** Record structured calls, pricing discussions, security reviews, and email threads. Separates local SQLite persistence from confirmed Hindsight `retain()` synchronization, with explicit failure and retry states.
 - **Memory Intelligence Inspector (`/memory`):** Inspect each deal's Hindsight bank ID, last retain/recall timestamps, operation audit logs, entity observations, and run manual `recall()` queries.
 - **Before-vs-After Memory Comparison (`/intelligence`):** Side-by-side evaluation comparing an isolated stateless baseline bank (fed only the latest interaction) against the deal's persistent Hindsight bank, plus a signal coverage table showing what the stateless agent missed.
@@ -53,28 +54,30 @@ DealPulse solves this by pairing a relational operational database with isolated
 ```mermaid
 flowchart TD
     Rep["Sales Representative (Browser)"]
-    UI["DealPulse Next.js App Router UI"]
-    API["Server API Routes (/api/deals, /api/interactions, /api/memory, /api/intelligence)"]
-    DB[("SQLite Database (deals, interactions, memory_operations, recommendations)")]
-    Orchestrator["Agent Orchestrator (lib/agent/orchestrator.ts)"]
-    HS["Server-Only Hindsight Module (lib/hindsight/*)"]
-    Cloud["Hindsight Cloud API (api.hindsight.vectorize.io)"]
+    UI["Chat-First Workspace (components/workspace/*)"]
+    API["Server API Routes (/api/chat, /api/deals, /api/interactions, /api/memory, /api/intelligence)"]
+    Services["Server Services & Orchestration (lib/server/services/*, lib/server/orchestration/*)"]
+    LLM["Server LLM Provider Abstraction (lib/server/llm/*)"]
+    DB[("SQLite Repositories (lib/server/db/sqlite.ts, lib/server/repositories/*)")]
+    HS["Server-Only Hindsight Layer (lib/server/hindsight/*)"]
+    Cloud["Hindsight Cloud API"]
     DealBank[("Per-Deal Bank: dealpulse-deal-<id>")]
     BaselineBank[("Ephemeral Baseline Bank: dealpulse-baseline-<uuid>")]
 
     Rep --> UI
     UI --> API
-    API --> DB
-    API --> Orchestrator
-    Orchestrator --> HS
-    API --> HS
+    API --> Services
+    Services --> DB
+    Services --> LLM
+    Services --> HS
+    LLM --> HS
     HS --> Cloud
     Cloud --> DealBank
     Cloud --> BaselineBank
     DealBank --> HS
     BaselineBank --> HS
     HS --> DB
-    Orchestrator --> UI
+    Services --> UI
 ```
 
 ---
@@ -83,35 +86,37 @@ flowchart TD
 
 | Layer | Responsibility |
 |---|---|
-| **SQLite (`lib/database/db.ts`)** | Deal records, stages, values, stakeholders, interaction metadata, memory bank ID mappings (`hindsight_bank_id`), `memory_sync_status`, `memory_operations` audit logs, `recommendations` history, and `activity_events`. |
-| **Hindsight (`lib/hindsight/*`)** | Persistent semantic memory (`retain()`), multi-strategy retrieval (`recall()`), entity observation synthesis, and memory-grounded generation (`reflect()`). |
+| **SQLite (`lib/server/db/sqlite.ts`)** | Deal records, stages, values, stakeholders, interaction metadata, chat message history (`chat_messages`), memory bank ID mappings (`hindsight_bank_id`), `memory_sync_status`, `memory_operations` audit logs, `recommendations` history, and `activity_events`. |
+| **Hindsight (`lib/server/hindsight/*`)** | Persistent semantic memory (`retain()`), multi-strategy retrieval (`recall()`), entity observation synthesis, and memory-grounded generation (`reflect()`). |
 
 ---
 
 ## Hindsight Memory Architecture & Isolation
 
-### 1. Server-Only Initialization (`lib/hindsight/client.ts`)
+### 1. Server-Only Initialization (`lib/server/config/env.ts`, `lib/server/hindsight/client.ts`)
+- Environment variables are validated centrally with Zod inside `lib/server/config/env.ts` (`import "server-only"`).
 - `HindsightClient` is instantiated lazily once on the server using `HINDSIGHT_API_URL` and `HINDSIGHT_API_KEY`.
-- A runtime guard throws if imported in a browser context, and no `NEXT_PUBLIC_` variables are used.
-- `lib/hindsight/errors.ts` redacts any credential patterns before returning error details to the UI.
+- Client components (`components/**`) never import `lib/server/*`, `@vectorize-io/hindsight-client`, `node:sqlite`, or `process.env`.
+- `lib/server/hindsight/errors.ts` redacts any credential patterns before returning error details to the UI.
 
-### 2. Per-Deal Memory Bank Isolation (`lib/hindsight/banks.ts`)
+### 2. Per-Deal Memory Bank Isolation (`lib/server/hindsight/banks.ts`)
 - Every deal maps deterministically to a unique bank: `dealpulse-deal-<id>`.
 - `ensureDealBank()` verifies bank existence via `getBankConfig(bankId)` before creating it with `createBank(bankId, { reflectMission, retainMission, enableObservations: true })`.
 - `retainInteractionMemory()` and `recallDealMemories()` always resolve the bank ID from SQLite on the server—never trusting client-supplied bank IDs.
 
-### 3. Retain Workflow (`lib/hindsight/retain.ts`)
-1. Validates the request with Zod (`lib/validation/schemas.ts`).
+### 3. Retain Workflow (`lib/server/hindsight/retain.ts`)
+1. Validates the request with Zod (`lib/server/validation/schemas.ts`).
 2. Persists the interaction in SQLite with `memory_sync_status = 'unsynced'`.
 3. Formats structured interaction fields (notes, objections, pricing constraints, competitors, stakeholders, commitments, outcome, next action).
 4. Calls `client.retain(bankId, content, { documentId, operationId, updateMode: "replace", metadata, tags })`.
 5. Only marks `memory_sync_status = 'synced'` when Hindsight confirms `result.success === true`. Failures transition the interaction to `failed` or `retry_required` and preserve user input for safe retry via `POST /api/interactions/[id]/retry`.
 
-### 4. Recall & Reflect Workflows (`lib/hindsight/recall.ts`, `lib/hindsight/reflect.ts`)
+### 4. Recall, Chat & Reflect Workflows (`lib/server/services/chat.service.ts`, `lib/server/llm/provider.ts`)
+- `POST /api/chat` distinguishes user questions from interaction logging: questions execute `recall()` + `SalesIntelligenceProvider.generate()` (defaulting to `HindsightReflectProvider`, with optional `ExternalOpenAICompatibleProvider` fallback when `LLM_API_KEY` is set) without retaining questions as deal facts.
 - `recallDealMemories()` calls `client.recall(bankId, query, { budget, maxTokens, includeEntities: true, includeSourceFacts: true })` and logs latency, result count, and operation status.
 - `reflectWithDealMemory()` calls `client.reflect(bankId, query, { context, budget, includeFacts: true })` and preserves `based_on.memories` citations.
 
-### 5. Before-vs-After Methodology (`lib/agent/orchestrator.ts`)
+### 5. Before-vs-After Methodology (`lib/server/orchestration/dealpulse-agent.ts`)
 - **Left (Without Memory):** Provisions a fresh ephemeral bank (`dealpulse-baseline-<id>-<uuid>`), executes `client.reflect()` with **only** the single selected interaction in `context`, and deletes the ephemeral bank in a `finally` block.
 - **Right (With Hindsight Memory):** Executes `client.recall()` and `client.reflect()` against the persistent `dealpulse-deal-<id>` bank containing all previously retained interactions.
 - Both paths use the exact same `reflect()` engine and query structure for an apples-to-apples comparison.

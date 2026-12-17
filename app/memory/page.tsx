@@ -4,12 +4,10 @@ import { Suspense } from "react";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { MemoryInspector } from "@/components/memory/memory-inspector";
 import { WorkspaceSkeleton } from "@/components/ui/skeletons";
-import {
-  listDealsWithStats,
-  listInteractionsForDeal,
-  listMemoryOperations,
-} from "@/lib/database/queries";
-import { checkHindsightHealth } from "@/lib/hindsight/health";
+import { checkHindsightHealth } from "@/lib/server/hindsight/health";
+import { listInteractionsForDeal } from "@/lib/server/repositories/interactions.repository";
+import { listMemoryOperations } from "@/lib/server/repositories/memory-operations.repository";
+import { listDeals } from "@/lib/server/services/deal.service";
 import type { Interaction } from "@/types/interaction";
 import type { MemoryOperation } from "@/types/memory";
 
@@ -27,7 +25,7 @@ async function MemoryInspectorContent({
   await connection();
   const { dealId } = await searchParamsPromise;
   const [deals, health] = await Promise.all([
-    Promise.resolve(listDealsWithStats()),
+    Promise.resolve(listDeals()),
     checkHindsightHealth(),
   ]);
 

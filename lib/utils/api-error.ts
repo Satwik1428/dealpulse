@@ -1,6 +1,10 @@
+import "server-only";
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
-import { HindsightServiceError, sanitizeErrorMessage } from "@/lib/hindsight/errors";
+import {
+  HindsightServiceError,
+  sanitizeErrorMessage,
+} from "@/lib/server/hindsight/errors";
 
 export function handleApiError(err: unknown) {
   if (err instanceof ZodError) {

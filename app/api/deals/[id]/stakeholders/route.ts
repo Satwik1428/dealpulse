@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createStakeholder, getDealById } from "@/lib/database/queries";
+import { addDealStakeholder } from "@/lib/server/services/deal.service";
+import { createStakeholderSchema } from "@/lib/server/validation/schemas";
 import { handleApiError } from "@/lib/utils/api-error";
-import { createStakeholderSchema } from "@/lib/validation/schemas";
 
 export async function POST(
   request: NextRequest,
@@ -9,15 +9,10 @@ export async function POST(
 ) {
   try {
     const { id } = await context.params;
-    const deal = getDealById(id);
-    if (!deal) {
-      return NextResponse.json({ error: "Deal not found" }, { status: 404 });
-    }
-
     const body = await request.json();
     const parsed = createStakeholderSchema.parse(body);
 
-    const stakeholder = createStakeholder({
+    const stakeholder = addDealStakeholder({
       dealId: id,
       name: parsed.name,
       role: parsed.role,
@@ -25,6 +20,10 @@ export async function POST(
       influence: parsed.influence,
       notes: parsed.notes,
     });
+
+    if (!stakeholder) {
+      return NextResponse.json({ error: "Deal not found" }, { status: 404 });
+    }
 
     return NextResponse.json({ stakeholder }, { status: 201 });
   } catch (err) {

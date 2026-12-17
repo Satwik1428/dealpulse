@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { getDashboardSnapshot } from "@/lib/database/queries";
-import { checkHindsightHealth } from "@/lib/hindsight/health";
+import { isExternalLlmConfigured } from "@/lib/server/config/env";
+import { checkHindsightHealth } from "@/lib/server/hindsight/health";
+import { getDashboardSnapshot } from "@/lib/server/services/deal.service";
 
 export async function GET() {
   const hindsight = await checkHindsightHealth();
@@ -12,5 +13,8 @@ export async function GET() {
       dealsCount: snapshot.metrics.totalDeals,
     },
     hindsight,
+    llm: {
+      externalConfigured: isExternalLlmConfigured(),
+    },
   });
 }

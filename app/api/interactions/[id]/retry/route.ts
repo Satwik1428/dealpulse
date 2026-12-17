@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDealById, getInteractionById } from "@/lib/database/queries";
-import { retainInteractionMemory } from "@/lib/hindsight/retain";
+import { retryInteractionRetention } from "@/lib/server/services/interaction.service";
 import { handleApiError } from "@/lib/utils/api-error";
 
 export async function POST(
@@ -9,27 +8,18 @@ export async function POST(
 ) {
   try {
     const { id } = await context.params;
-    const interaction = getInteractionById(id);
-    if (!interaction) {
+    const result = await retryInteractionRetention(id);
+
+    if (result.status === "interaction_not_found") {
       return NextResponse.json({ error: "Interaction not found" }, { status: 404 });
     }
-
-    const deal = getDealById(interaction.dealId);
-    if (!deal) {
+    if (result.status === "deal_not_found") {
       return NextResponse.json({ error: "Parent deal not found" }, { status: 404 });
     }
 
-    const retainResult = await retainInteractionMemory(deal, interaction);
-    const updated = getInteractionById(id);
-
     return NextResponse.json({
-      interaction: updated,
-      hindsight: {
-        retained: true,
-        operationId: retainResult.operationId,
-        bankId: retainResult.bankId,
-        itemsCount: retainResult.itemsCount,
-      },
+      interaction: result.interaction,
+      hindsight: result.hindsight,
     });
   } catch (err) {
     return handleApiError(err);

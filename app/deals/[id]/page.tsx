@@ -5,14 +5,8 @@ import { Suspense } from "react";
 import { DealDetailWorkspace } from "@/components/deals/deal-detail-workspace";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { WorkspaceSkeleton } from "@/components/ui/skeletons";
-import {
-  getDealById,
-  listActivityEvents,
-  listInteractionsForDeal,
-  listMemoryOperations,
-  listStakeholdersForDeal,
-} from "@/lib/database/queries";
-import { checkHindsightHealth } from "@/lib/hindsight/health";
+import { checkHindsightHealth } from "@/lib/server/hindsight/health";
+import { getDealWorkspaceData } from "@/lib/server/services/deal.service";
 
 export const metadata: Metadata = {
   title: "Deal Workspace",
@@ -27,19 +21,14 @@ async function DealDetailContent({
 }) {
   await connection();
   const { id } = await paramsPromise;
-  const deal = getDealById(id);
-  if (!deal) {
+  const workspace = getDealWorkspaceData(id);
+  if (!workspace) {
     notFound();
   }
 
-  const [stakeholders, interactions, memoryOps, activity, health] =
-    await Promise.all([
-      Promise.resolve(listStakeholdersForDeal(id)),
-      Promise.resolve(listInteractionsForDeal(id)),
-      Promise.resolve(listMemoryOperations({ dealId: id, limit: 30 })),
-      Promise.resolve(listActivityEvents({ dealId: id, limit: 40 })),
-      checkHindsightHealth(),
-    ]);
+  const health = await checkHindsightHealth();
+  const { deal, stakeholders, interactions, memoryOperations: memoryOps, activity } =
+    workspace;
 
   return (
     <WorkspaceShell

@@ -1,15 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  getDealById,
-  listActivityEvents,
-  listInteractionsForDeal,
-  listMemoryOperations,
-  listRecommendationsForDeal,
-  listStakeholdersForDeal,
-  updateDeal,
-} from "@/lib/database/queries";
+  getDealWorkspaceData,
+  updateDealDetails,
+} from "@/lib/server/services/deal.service";
+import { updateDealSchema } from "@/lib/server/validation/schemas";
 import { handleApiError } from "@/lib/utils/api-error";
-import { updateDealSchema } from "@/lib/validation/schemas";
 
 export async function GET(
   _request: NextRequest,
@@ -17,19 +12,11 @@ export async function GET(
 ) {
   try {
     const { id } = await context.params;
-    const deal = getDealById(id);
-    if (!deal) {
+    const workspace = getDealWorkspaceData(id);
+    if (!workspace) {
       return NextResponse.json({ error: "Deal not found" }, { status: 404 });
     }
-
-    return NextResponse.json({
-      deal,
-      stakeholders: listStakeholdersForDeal(id),
-      interactions: listInteractionsForDeal(id),
-      memoryOperations: listMemoryOperations({ dealId: id, limit: 30 }),
-      recommendations: listRecommendationsForDeal(id, 15),
-      activity: listActivityEvents({ dealId: id, limit: 30 }),
-    });
+    return NextResponse.json(workspace);
   } catch (err) {
     return handleApiError(err);
   }
@@ -44,7 +31,7 @@ export async function PATCH(
     const body = await request.json();
     const parsed = updateDealSchema.parse(body);
 
-    const updated = updateDeal(id, parsed);
+    const updated = updateDealDetails(id, parsed);
     if (!updated) {
       return NextResponse.json({ error: "Deal not found" }, { status: 404 });
     }

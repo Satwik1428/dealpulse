@@ -1,5 +1,8 @@
+import fs from "node:fs";
+import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { GET as chatGet, POST as chatPost } from "@/app/api/chat/route";
 import { GET as healthGet } from "@/app/api/health/route";
 import { GET as dealsGet, POST as dealsPost } from "@/app/api/deals/route";
 import { PATCH as dealPatch } from "@/app/api/deals/[id]/route";
@@ -8,26 +11,34 @@ import { POST as retryPost } from "@/app/api/interactions/[id]/retry/route";
 import { POST as recallPost } from "@/app/api/memory/recall/route";
 import { POST as comparePost } from "@/app/api/intelligence/compare/route";
 import { seedDemoScenarios } from "@/data/seed-deals";
-import { runBeforeAfterComparison, runSalesIntelligenceTool } from "@/lib/agent/orchestrator";
-import { resetDbForTests } from "@/lib/database/db";
-import {
-  createDeal,
-  createInteraction,
-  deriveDealBankId,
-  getDealById,
-  getInteractionById,
-  listInteractionsForDeal,
-  listMemoryOperations,
-  updateDeal,
-} from "@/lib/database/queries";
+import { resetDbForTests } from "@/lib/server/db/sqlite";
 import {
   setHindsightClientForTests,
   type HindsightClientLike,
-} from "@/lib/hindsight/client";
-import { HindsightServiceError, sanitizeErrorMessage } from "@/lib/hindsight/errors";
-import { recallDealMemories } from "@/lib/hindsight/recall";
-import { retainInteractionMemory } from "@/lib/hindsight/retain";
-import { createDealSchema, createInteractionSchema } from "@/lib/validation/schemas";
+} from "@/lib/server/hindsight/client";
+import { HindsightServiceError, sanitizeErrorMessage } from "@/lib/server/hindsight/errors";
+import { recallDealMemories } from "@/lib/server/hindsight/recall";
+import { retainInteractionMemory } from "@/lib/server/hindsight/retain";
+import {
+  runBeforeAfterComparison,
+  runSalesIntelligenceTool,
+} from "@/lib/server/orchestration/dealpulse-agent";
+import { deriveDealBankId } from "@/lib/server/repositories/activity.repository";
+import {
+  createDeal,
+  getDealById,
+  updateDeal,
+} from "@/lib/server/repositories/deals.repository";
+import {
+  createInteraction,
+  getInteractionById,
+  listInteractionsForDeal,
+} from "@/lib/server/repositories/interactions.repository";
+import { listMemoryOperations } from "@/lib/server/repositories/memory-operations.repository";
+import {
+  createDealSchema,
+  createInteractionSchema,
+} from "@/lib/server/validation/schemas";
 
 interface MockMemoryStore {
   banks: Set<string>;
@@ -76,35 +87,41 @@ function createMockHindsight(options?: {
       store.deletedBanks.push(bankId);
     }) as unknown as HindsightClientLike["deleteBank"],
 
-    retain: vi.fn(async (bankId: string, content: string | unknown[], opts?: {
-      documentId?: string;
-      operationId?: string;
-    }) => {
-      store.retainCalls.push({
-        bankId,
-        documentId: opts?.documentId,
-        operationId: opts?.operationId,
-      });
-      if (options?.failRetain) {
-        const err = new Error("Hindsight service temporarily unavailable") as Error & {
-          statusCode?: number;
+    retain: vi.fn(
+      async (
+        bankId: string,
+        content: string | unknown[],
+        opts?: {
+          documentId?: string;
+          operationId?: string;
+        },
+      ) => {
+        store.retainCalls.push({
+          bankId,
+          documentId: opts?.documentId,
+          operationId: opts?.operationId,
+        });
+        if (options?.failRetain) {
+          const err = new Error("Hindsight service temporarily unavailable") as Error & {
+            statusCode?: number;
+          };
+          err.statusCode = 503;
+          throw err;
+        }
+        const list = store.docs.get(bankId) ?? [];
+        list.push({
+          id: opts?.documentId ?? `doc-${list.length + 1}`,
+          content: typeof content === "string" ? content : JSON.stringify(content),
+        });
+        store.docs.set(bankId, list);
+        return {
+          success: true,
+          bank_id: bankId,
+          items_count: 1,
+          async: false,
         };
-        err.statusCode = 503;
-        throw err;
-      }
-      const list = store.docs.get(bankId) ?? [];
-      list.push({
-        id: opts?.documentId ?? `doc-${list.length + 1}`,
-        content: typeof content === "string" ? content : JSON.stringify(content),
-      });
-      store.docs.set(bankId, list);
-      return {
-        success: true,
-        bank_id: bankId,
-        items_count: 1,
-        async: false,
-      };
-    }) as unknown as HindsightClientLike["retain"],
+      },
+    ) as unknown as HindsightClientLike["retain"],
 
     recall: vi.fn(async (bankId: string, query: string) => {
       const list = store.docs.get(bankId) ?? [];
@@ -114,6 +131,7 @@ function createMockHindsight(options?: {
           qLower.includes("budget") ||
           qLower.includes("object") ||
           qLower.includes("competitor") ||
+          qLower.includes("prepare") ||
           qLower.includes("all") ||
           doc.content.toLowerCase().includes(qLower.slice(0, 6)),
       );
@@ -131,46 +149,95 @@ function createMockHindsight(options?: {
       };
     }) as unknown as HindsightClientLike["recall"],
 
-    reflect: vi.fn(async (bankId: string, _query: string, opts?: { context?: string }) => {
-      if (options?.failReflect) {
-        const err = new Error("LLM provider API key not configured") as Error & {
-          statusCode?: number;
-        };
-        err.statusCode = 400;
-        throw err;
-      }
-      const list = store.docs.get(bankId) ?? [];
-      if (list.length === 0) {
+    reflect: vi.fn(
+      async (bankId: string, _query: string, opts?: { context?: string }) => {
+        if (options?.failReflect) {
+          const err = new Error("LLM provider API key not configured") as Error & {
+            statusCode?: number;
+          };
+          err.statusCode = 400;
+          throw err;
+        }
+        const list = store.docs.get(bankId) ?? [];
+        if (list.length === 0) {
+          return {
+            text: `Stateless recommendation based only on current context: ${
+              opts?.context?.slice(0, 120) ?? "none"
+            }. Send standard pricing deck.`,
+            based_on: { memories: [] },
+            usage: { input_tokens: 50, output_tokens: 30, total_tokens: 80 },
+          };
+        }
+        const summaryFacts = list.map((d) => d.content).join("\n");
         return {
-          text: `Stateless recommendation based only on current context: ${opts?.context?.slice(0, 120) ?? "none"}. Send standard pricing deck.`,
-          based_on: { memories: [] },
-          usage: { input_tokens: 50, output_tokens: 30, total_tokens: 80 },
+          text: `Memory-grounded recommendation recalling history (${list.length} retained items): respect $165,000 cap, 40-seat phased pricing, SOC 2 Type II + SAML SSO for CISO Arjun, and differentiate against Snowflake Cortex & Databricks LakehouseIQ.\n\nContext summary:\n${summaryFacts.slice(0, 180)}`,
+          based_on: {
+            memories: list.map((d) => ({
+              id: `mem-${d.id}`,
+              text: d.content,
+              type: "world",
+              document_id: d.id,
+            })),
+          },
+          usage: { input_tokens: 180, output_tokens: 90, total_tokens: 270 },
         };
-      }
-      const summaryFacts = list.map((d) => d.content).join("\n");
-      return {
-        text: `Memory-grounded recommendation recalling history (${list.length} retained items): respect $165,000 cap, 40-seat phased pricing, SOC 2 Type II + SAML SSO for CISO Arjun, and differentiate against Snowflake Cortex & Databricks LakehouseIQ.\n\nContext summary:\n${summaryFacts.slice(0, 180)}`,
-        based_on: {
-          memories: list.map((d) => ({
-            id: `mem-${d.id}`,
-            text: d.content,
-            type: "world",
-            document_id: d.id,
-          })),
-        },
-        usage: { input_tokens: 180, output_tokens: 90, total_tokens: 270 },
-      };
-    }) as unknown as HindsightClientLike["reflect"],
+      },
+    ) as unknown as HindsightClientLike["reflect"],
   };
 
   return { client, store };
 }
 
+function collectTsFiles(dir: string): string[] {
+  const results: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...collectTsFiles(full));
+    } else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
 beforeEach(() => {
   process.env.DEALPULSE_DB_PATH = ":memory:";
   delete process.env.HINDSIGHT_API_KEY;
+  delete process.env.LLM_API_KEY;
   setHindsightClientForTests(undefined);
   resetDbForTests();
+});
+
+describe("Security & server-only architecture boundaries", () => {
+  it("ensures no component file imports server-only modules, Hindsight SDK, SQLite, or process.env", () => {
+    const componentFiles = collectTsFiles(path.resolve(process.cwd(), "components"));
+    expect(componentFiles.length).toBeGreaterThan(5);
+
+    for (const file of componentFiles) {
+      const content = fs.readFileSync(file, "utf8");
+      expect(content).not.toMatch(/@\/lib\/server\//);
+      expect(content).not.toMatch(/@vectorize-io\/hindsight-client/);
+      expect(content).not.toMatch(/node:sqlite/);
+      expect(content).not.toMatch(/\bprocess\.env\b/);
+      expect(content).not.toMatch(/NEXT_PUBLIC_.*KEY/);
+    }
+  });
+
+  it("ensures /api/health returns only safe status booleans and never leaks secrets or URLs", async () => {
+    process.env.HINDSIGHT_API_KEY = "hs_live_super_secret_should_never_leak";
+    const { client } = createMockHindsight();
+    setHindsightClientForTests(client);
+
+    const res = await healthGet();
+    expect(res.status).toBe(200);
+    const bodyText = await res.text();
+    expect(bodyText).not.toContain("hs_live_super_secret_should_never_leak");
+    const parsed = JSON.parse(bodyText);
+    expect(parsed.hindsight.configured).toBe(true);
+    expect(parsed.hindsight.reachable).toBe(true);
+    expect(parsed.hindsight.apiUrl).toBeUndefined();
+  });
 });
 
 describe("DealPulse core database & validation", () => {
@@ -221,7 +288,7 @@ describe("DealPulse core database & validation", () => {
   });
 });
 
-describe("Hindsight retain, recall, isolation, retry, and error handling", () => {
+describe("Hindsight retain, recall, chat orchestration, isolation, and error handling", () => {
   it("fails cleanly with MISSING_CREDENTIALS when HINDSIGHT_API_KEY is unset", async () => {
     const deal = createDeal({
       id: "deal-nocreds",
@@ -279,13 +346,11 @@ describe("Hindsight retain, recall, isolation, retry, and error handling", () =>
       objections: "Budget cap $165,000/yr",
     });
 
-    // First attempt fails -> marked retry_required
     await expect(retainInteractionMemory(deal1, i1)).rejects.toBeInstanceOf(
       HindsightServiceError,
     );
     expect(getInteractionById(i1.id)?.memorySyncStatus).toBe("retry_required");
 
-    // Switch to healthy mock -> retry succeeds and marks synced
     const healthy = createMockHindsight();
     setHindsightClientForTests(healthy.client);
     const updatedInteraction = getInteractionById(i1.id)!;
@@ -293,18 +358,50 @@ describe("Hindsight retain, recall, isolation, retry, and error handling", () =>
     expect(retainRes.itemsCount).toBe(1);
     expect(getInteractionById(i1.id)?.memorySyncStatus).toBe("synced");
 
-    // Calling retain again on already synced interaction skips duplicate API call
     const secondRes = await retainInteractionMemory(deal1, getInteractionById(i1.id)!);
     expect(secondRes.operationId).toBe("already-synced");
     expect(healthy.store.retainCalls).toHaveLength(1);
 
-    // Cross-deal isolation check: deal2 bank must not return deal1's $165,000 fact
     const recall1 = await recallDealMemories(deal1, "What budget cap was mentioned?");
     expect(recall1.memories.some((m) => m.text.includes("$165,000"))).toBe(true);
 
     const recall2 = await recallDealMemories(deal2, "What budget cap was mentioned?");
     expect(recall2.memories).toHaveLength(0);
     expect(store.retainCalls.length).toBeGreaterThan(0);
+  });
+
+  it("processes POST /api/chat via recall + reflect without retaining questions as deal memories", async () => {
+    const { client, store } = createMockHindsight();
+    process.env.HINDSIGHT_API_KEY = "hs_test_dummy_key";
+    setHindsightClientForTests(client);
+
+    await seedDemoScenarios({ syncToHindsight: true });
+    const retainsBeforeChat = store.retainCalls.length;
+
+    const chatRes = await chatPost(
+      new NextRequest("http://localhost/api/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          dealId: "deal-helios-grid",
+          message: "What should I prepare before the next meeting?",
+        }),
+      }),
+    );
+    expect(chatRes.status).toBe(200);
+    const chatJson = await chatRes.json();
+
+    expect(chatJson.assistantMessage.content).toContain("$165,000");
+    expect(chatJson.memoryEvidence.length).toBeGreaterThan(0);
+    expect(chatJson.provider).toBe("hindsight-reflect");
+    // Asking a question must NOT retain the question into Hindsight deal memories
+    expect(store.retainCalls.length).toBe(retainsBeforeChat);
+
+    const historyRes = await chatGet(
+      new NextRequest("http://localhost/api/chat?dealId=deal-helios-grid"),
+    );
+    expect(historyRes.status).toBe(200);
+    const historyJson = await historyRes.json();
+    expect(historyJson.messages).toHaveLength(2);
   });
 
   it("runs before-vs-after comparison with isolated baseline and runs all 5 intelligence tools", async () => {
@@ -316,7 +413,6 @@ describe("Hindsight retain, recall, isolation, retry, and error handling", () =>
     expect(report.dealsCreated).toBe(3);
     expect(report.retainedCount).toBe(6);
 
-    // Running seed again is repeatable without creating duplicate records
     const repeatReport = await seedDemoScenarios({ syncToHindsight: true });
     expect(repeatReport.dealsCreated).toBe(0);
     expect(repeatReport.interactionsCreated).toBe(0);
@@ -374,12 +470,13 @@ describe("Hindsight retain, recall, isolation, retry, and error handling", () =>
 
   it("executes Next.js API routes cleanly and redacts credentials in error messages", async () => {
     const sanitized = sanitizeErrorMessage(
-      new Error("Request failed with Bearer hs_secret_abc12345 and apiKey=hs_secret_xyz987"),
+      new Error(
+        "Request failed with Bearer hs_secret_abc12345 and apiKey=hs_secret_xyz987",
+      ),
     );
     expect(sanitized).not.toContain("hs_secret_abc12345");
     expect(sanitized).not.toContain("hs_secret_xyz987");
 
-    // 1. Create deal via API while Hindsight key is unset
     const dealRes = await dealsPost(
       new NextRequest("http://localhost/api/deals", {
         method: "POST",
@@ -399,7 +496,6 @@ describe("Hindsight retain, recall, isolation, retry, and error handling", () =>
     const dealJson = await dealRes.json();
     const createdDealId = dealJson.deal.id as string;
 
-    // 2. Patch deal stage via API
     const patchRes = await dealPatch(
       new NextRequest(`http://localhost/api/deals/${createdDealId}`, {
         method: "PATCH",
@@ -409,7 +505,6 @@ describe("Hindsight retain, recall, isolation, retry, and error handling", () =>
     );
     expect(patchRes.status).toBe(200);
 
-    // 3. Log interaction without Hindsight key -> saved locally, retain fails cleanly
     const intFailRes = await interactionsPost(
       new NextRequest("http://localhost/api/interactions", {
         method: "POST",
@@ -430,22 +525,23 @@ describe("Hindsight retain, recall, isolation, retry, and error handling", () =>
     expect(intFailJson.hindsight.retained).toBe(false);
     expect(intFailJson.interaction.memorySyncStatus).toBe("failed");
 
-    // 4. Configure mock client and retry via API
     const { client } = createMockHindsight();
     process.env.HINDSIGHT_API_KEY = "hs_test_dummy_key";
     setHindsightClientForTests(client);
 
     const retryRes = await retryPost(
-      new NextRequest(`http://localhost/api/interactions/${intFailJson.interaction.id}/retry`, {
-        method: "POST",
-      }),
+      new NextRequest(
+        `http://localhost/api/interactions/${intFailJson.interaction.id}/retry`,
+        {
+          method: "POST",
+        },
+      ),
       { params: Promise.resolve({ id: intFailJson.interaction.id }) },
     );
     expect(retryRes.status).toBe(200);
     const retryJson = await retryRes.json();
     expect(retryJson.hindsight.retained).toBe(true);
 
-    // 5. Recall & Compare via API
     const recallRes = await recallPost(
       new NextRequest("http://localhost/api/memory/recall", {
         method: "POST",
@@ -466,12 +562,6 @@ describe("Hindsight retain, recall, isolation, retry, and error handling", () =>
       }),
     );
     expect(compareRes.status).toBe(200);
-
-    // 6. Health & Deals list
-    const healthRes = await healthGet();
-    expect(healthRes.status).toBe(200);
-    const healthJson = await healthRes.json();
-    expect(healthJson.hindsight.reachable).toBe(true);
 
     const listRes = await dealsGet(new NextRequest("http://localhost/api/deals"));
     expect(listRes.status).toBe(200);

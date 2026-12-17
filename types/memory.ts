@@ -119,9 +119,20 @@ export interface ActivityEvent {
 export interface HindsightHealthStatus {
   configured: boolean;
   reachable: boolean;
-  apiUrl: string;
   apiVersion: string | null;
-  features: Record<string, unknown> | null;
   error: string | null;
   checkedAt: string;
 }
+
+export interface ChatMessageRecord {
+  id: string;
+  dealId: string;
+  role: "user" | "assistant";
+  content: string;
+  recalledEvidence: RecalledMemoryItem[];
+  recallOperationId: string | null;
+  reflectOperationId: string | null;
+  providerName: string | null;
+  createdAt: string;
+}
+

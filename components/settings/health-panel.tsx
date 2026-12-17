@@ -57,13 +57,7 @@ export function HealthPanel({
           </button>
         </div>
 
-        <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-          <div>
-            <dt className="font-mono text-[11px] uppercase text-[#595F56]">
-              API Endpoint
-            </dt>
-            <dd className="mt-1 font-mono break-all">{health.apiUrl}</dd>
-          </div>
+        <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
           <div>
             <dt className="font-mono text-[11px] uppercase text-[#595F56]">
               Server Credential Status
@@ -104,23 +98,20 @@ export function HealthPanel({
         <h2 className="text-base font-semibold">Server-Side Security &amp; Persistence</h2>
         <ul className="space-y-2 text-xs text-[#171916] list-disc pl-5">
           <li>
-            <strong>Zero browser key exposure:</strong>{" "}
-            <code className="font-mono bg-[#EAECE5] px-1">HINDSIGHT_API_KEY</code> is
-            validated exclusively inside <code className="font-mono">lib/hindsight/client.ts</code>{" "}
-            and never exposed via <code className="font-mono">NEXT_PUBLIC_</code> or client responses.
+            <strong>Zero browser key exposure:</strong> All memory and LLM credentials
+            stay exclusively on the server and are never exposed to client bundles or
+            browser responses.
           </li>
           <li>
             <strong>Per-deal bank isolation:</strong> Every deal maps 1:1 to a deterministic
-            bank ID (<code className="font-mono">dealpulse-deal-&lt;id&gt;</code>) stored in
-            SQLite.
+            bank ID (<code className="font-mono">dealpulse-deal-&lt;id&gt;</code>) resolved
+            server-side.
           </li>
           <li>
-            <strong>Relational SQLite storage:</strong> {dealsCount} deal record(s)
-            persisted via Node.js <code className="font-mono">node:sqlite</code> WAL
-            storage at <code className="font-mono">DATABASE_URL</code> (default{" "}
-            <code className="font-mono">./data/dealpulse.db</code>). Note: ephemeral
-            serverless containers do not retain local SQLite files across redeploys;
-            attach a persistent volume or managed Postgres/LibSQL for hosted production.
+            <strong>Relational database persistence:</strong> {dealsCount} deal record(s)
+            are persisted server-side across reloads. Note: ephemeral serverless containers
+            do not retain local database files across cold redeploys unless a persistent
+            volume or managed database is attached.
           </li>
         </ul>
       </section>

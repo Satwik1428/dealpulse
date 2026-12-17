@@ -1,6 +1,8 @@
+import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { getServerEnv } from "@/lib/server/config/env";
 
 const SCHEMA_SQL = `
 PRAGMA foreign_keys = ON;
@@ -98,10 +100,23 @@ CREATE TABLE IF NOT EXISTS activity_events (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id TEXT PRIMARY KEY,
+  deal_id TEXT NOT NULL REFERENCES deals(id) ON DELETE CASCADE,
+  role TEXT NOT NULL,
+  content TEXT NOT NULL,
+  recalled_evidence TEXT NOT NULL DEFAULT '[]',
+  recall_operation_id TEXT,
+  reflect_operation_id TEXT,
+  provider_name TEXT,
+  created_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_interactions_deal_date ON interactions(deal_id, interaction_date DESC);
 CREATE INDEX IF NOT EXISTS idx_memory_ops_deal_started ON memory_operations(deal_id, started_at DESC);
 CREATE INDEX IF NOT EXISTS idx_activity_deal_created ON activity_events(deal_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_recommendations_deal_created ON recommendations(deal_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_chat_messages_deal_created ON chat_messages(deal_id, created_at ASC);
 `;
 
 declare global {
@@ -110,10 +125,9 @@ declare global {
 }
 
 export function resolveDatabasePath(): string {
+  const env = getServerEnv();
   const configured =
-    process.env.DEALPULSE_DB_PATH?.trim() ||
-    process.env.DATABASE_URL?.trim() ||
-    "./data/dealpulse.db";
+    env.DEALPULSE_DB_PATH || env.DATABASE_URL || "./data/dealpulse.db";
 
   if (configured === ":memory:") return ":memory:";
   const normalized = configured.startsWith("file:") ? configured.slice(5) : configured;

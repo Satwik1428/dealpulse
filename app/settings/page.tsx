@@ -5,8 +5,8 @@ import { SeedActionButton } from "@/components/dashboard/seed-action-button";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { HealthPanel } from "@/components/settings/health-panel";
 import { WorkspaceSkeleton } from "@/components/ui/skeletons";
-import { getDashboardSnapshot } from "@/lib/database/queries";
-import { checkHindsightHealth } from "@/lib/hindsight/health";
+import { checkHindsightHealth } from "@/lib/server/hindsight/health";
+import { getDashboardSnapshot } from "@/lib/server/services/deal.service";
 
 export const metadata: Metadata = {
   title: "Settings & Health",

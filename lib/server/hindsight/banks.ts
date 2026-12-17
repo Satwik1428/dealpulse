@@ -1,16 +1,20 @@
+import "server-only";
 import crypto from "node:crypto";
+import { getHindsightClient } from "@/lib/server/hindsight/client";
+import { classifyHindsightError } from "@/lib/server/hindsight/errors";
+import { recordActivityEvent } from "@/lib/server/repositories/activity.repository";
+import { markDealBankVerified } from "@/lib/server/repositories/deals.repository";
 import {
   completeMemoryOperation,
   createMemoryOperation,
-  markDealBankVerified,
-  recordActivityEvent,
-} from "@/lib/database/queries";
-import { getHindsightClient } from "@/lib/hindsight/client";
-import { classifyHindsightError } from "@/lib/hindsight/errors";
+} from "@/lib/server/repositories/memory-operations.repository";
 import type { Deal } from "@/types/deal";
 
 export function deriveBaselineBankId(dealId: string): string {
-  const sanitized = dealId.toLowerCase().replace(/[^a-z0-9-]+/g, "-").slice(0, 32);
+  const sanitized = dealId
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .slice(0, 32);
   return `dealpulse-baseline-${sanitized}-${crypto.randomUUID().slice(0, 8)}`;
 }
 

@@ -1,20 +1,21 @@
+import "server-only";
+import { recallDealMemories } from "@/lib/server/hindsight/recall";
 import {
-  getDealById,
-  getInteractionById,
-  listInteractionsForDeal,
-  saveRecommendation,
-} from "@/lib/database/queries";
+  reflectStatelessBaseline,
+  reflectWithDealMemory,
+} from "@/lib/server/hindsight/reflect";
 import {
   buildComparisonQuery,
   buildRecallQueryForComparison,
   buildToolQueries,
   formatSingleInteractionContext,
-} from "@/lib/agent/prompts";
-import { recallDealMemories } from "@/lib/hindsight/recall";
+} from "@/lib/server/llm/prompts";
+import { getDealById } from "@/lib/server/repositories/deals.repository";
 import {
-  reflectStatelessBaseline,
-  reflectWithDealMemory,
-} from "@/lib/hindsight/reflect";
+  getInteractionById,
+  listInteractionsForDeal,
+} from "@/lib/server/repositories/interactions.repository";
+import { saveRecommendation } from "@/lib/server/repositories/memory-operations.repository";
 import type { DealWithStats } from "@/types/deal";
 import type { Interaction } from "@/types/interaction";
 import type {
@@ -93,7 +94,6 @@ export async function runBeforeAfterComparison(params: {
     );
   }
 
-  // listInteractionsForDeal returns newest first
   const currentInteraction = params.interactionId
     ? getInteractionById(params.interactionId) ?? interactions[0]
     : interactions[0];
@@ -105,9 +105,6 @@ export async function runBeforeAfterComparison(params: {
   const query = buildComparisonQuery(deal, currentInteraction, params.question);
   const recallQuery = buildRecallQueryForComparison(deal);
 
-  // Run recall on the real deal bank, plus parallel reflect on:
-  // LEFT: Isolated ephemeral baseline bank with ONLY current interaction context
-  // RIGHT: Persistent deal bank with all retained history + current interaction context
   const [recallResult, statelessResult, memoryResult] = await Promise.all([
     recallDealMemories(deal, recallQuery, { budget: "high", maxTokens: 3000 }),
     reflectStatelessBaseline(deal, singleInteractionContext, query),
@@ -157,7 +154,8 @@ export async function runBeforeAfterComparison(params: {
     deal,
     currentInteraction,
     historicalInteractionsCount: interactions.length,
-    syncedHistoryCount: interactions.filter((i) => i.memorySyncStatus === "synced").length,
+    syncedHistoryCount: interactions.filter((i) => i.memorySyncStatus === "synced")
+      .length,
     query,
     stateless: {
       bankId: statelessResult.bankId,

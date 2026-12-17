@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { HindsightClient } from "@vectorize-io/hindsight-client";
-import { sanitizeErrorMessage } from "../lib/hindsight/errors";
+import { sanitizeErrorMessage } from "../lib/server/hindsight/errors";
 
 function loadLocalEnv() {
   for (const filename of [".env.local", ".env"]) {

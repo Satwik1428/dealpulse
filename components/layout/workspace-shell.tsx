@@ -24,10 +24,10 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { href: "/workspace", label: "Overview", icon: LayoutDashboard },
+  { href: "/workspace", label: "Sales Chat", icon: LayoutDashboard },
   { href: "/deals", label: "Deals", icon: Briefcase, matchPrefix: true },
   { href: "/interactions", label: "Interactions", icon: MessageSquarePlus },
-  { href: "/intelligence", label: "Intelligence", icon: Sparkles },
+  { href: "/intelligence", label: "Before / After", icon: Sparkles },
   { href: "/memory", label: "Memory", icon: Brain },
   { href: "/settings", label: "Settings", icon: Settings },
 ];

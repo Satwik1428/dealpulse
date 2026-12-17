@@ -4,8 +4,8 @@ import { Suspense } from "react";
 import { DealsDirectory } from "@/components/deals/deals-directory";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { WorkspaceSkeleton } from "@/components/ui/skeletons";
-import { listDealsWithStats } from "@/lib/database/queries";
-import { checkHindsightHealth } from "@/lib/hindsight/health";
+import { checkHindsightHealth } from "@/lib/server/hindsight/health";
+import { listDeals } from "@/lib/server/services/deal.service";
 
 export const metadata: Metadata = {
   title: "Deals",
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 async function DealsContent() {
   await connection();
   const [deals, health] = await Promise.all([
-    Promise.resolve(listDealsWithStats()),
+    Promise.resolve(listDeals()),
     checkHindsightHealth(),
   ]);
 

@@ -4,8 +4,9 @@ import { Suspense } from "react";
 import { InteractionLogger } from "@/components/interactions/interaction-logger";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { WorkspaceSkeleton } from "@/components/ui/skeletons";
-import { listDealsWithStats, listRecentInteractions } from "@/lib/database/queries";
-import { checkHindsightHealth } from "@/lib/hindsight/health";
+import { checkHindsightHealth } from "@/lib/server/hindsight/health";
+import { listDeals } from "@/lib/server/services/deal.service";
+import { getRecentInteractions } from "@/lib/server/services/interaction.service";
 
 export const metadata: Metadata = {
   title: "Interactions",
@@ -21,8 +22,8 @@ async function InteractionsContent({
   await connection();
   const { dealId } = await searchParamsPromise;
   const [deals, interactions, health] = await Promise.all([
-    Promise.resolve(listDealsWithStats()),
-    Promise.resolve(listRecentInteractions(20)),
+    Promise.resolve(listDeals()),
+    Promise.resolve(getRecentInteractions(20)),
     checkHindsightHealth(),
   ]);
 

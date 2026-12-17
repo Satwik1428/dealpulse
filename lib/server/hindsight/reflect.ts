@@ -1,15 +1,16 @@
-import {
-  completeMemoryOperation,
-  createMemoryOperation,
-  recordActivityEvent,
-} from "@/lib/database/queries";
+import "server-only";
 import {
   cleanupEphemeralBaselineBank,
   createEphemeralBaselineBank,
   ensureDealBank,
-} from "@/lib/hindsight/banks";
-import { getHindsightClient } from "@/lib/hindsight/client";
-import { classifyHindsightError } from "@/lib/hindsight/errors";
+} from "@/lib/server/hindsight/banks";
+import { getHindsightClient } from "@/lib/server/hindsight/client";
+import { classifyHindsightError } from "@/lib/server/hindsight/errors";
+import { recordActivityEvent } from "@/lib/server/repositories/activity.repository";
+import {
+  completeMemoryOperation,
+  createMemoryOperation,
+} from "@/lib/server/repositories/memory-operations.repository";
 import type { Deal } from "@/types/deal";
 import type { ReflectExecutionResult } from "@/types/memory";
 
