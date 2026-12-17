@@ -1,66 +1,78 @@
+<div align="center">
+
 # DealPulse
 
-> **Every deal has a memory. Every conversation moves it forward.**
+**Every deal has a memory. Every conversation moves it forward.**
 
-DealPulse is a persistent-memory B2B sales intelligence workspace built with Next.js App Router, TypeScript, SQLite (`node:sqlite`), and the official [Hindsight](https://github.com/vectorize-io/hindsight) TypeScript SDK (`@vectorize-io/hindsight-client`).
+Persistent-memory B2B sales intelligence workspace powered by **[Hindsight](https://github.com/vectorize-io/hindsight)** (`@vectorize-io/hindsight-client`), **Next.js 16 App Router**, **TypeScript**, and **SQLite**.
 
-Each sales deal receives its own dedicated Hindsight memory bank (`dealpulse-deal-<id>`). As meetings, pricing objections, security reviews, and commitments accumulate, DealPulse retains them in Hindsight, retrieves verified evidence with `recall()`, generates grounded strategy with `reflect()`, and proves side-by-side how historical memory improves recommendations over a stateless baseline.
+[![Next.js](https://img.shields.io/badge/Next.js-16.5-171916?style=flat-square&logo=next.js)](https://nextjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-171916?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
+[![Hindsight SDK](https://img.shields.io/badge/Hindsight_SDK-1.3.2-237A52?style=flat-square)](https://hindsight.vectorize.io/)
+[![Tests](https://img.shields.io/badge/Vitest-10%2F10_Passing-237A52?style=flat-square)](#automated-tests--live-verification)
 
----
-
-## The Business Problem
-
-B2B sales representatives manage dozens of multi-month opportunities concurrently. Critical context gets fragmented across meeting notes, email threads, security questionnaires, and pricing redlines:
-
-- Earlier budget caps and seat constraints get forgotten before the next proposal.
-- Security gatekeepers (SOC 2 Type II, SAML SSO, regional data residency) surface weeks before executive sign-off and derail deals when missed.
-- Stateless AI assistants treat meeting five like meeting one, producing generic advice because they have no durable memory of the account.
-
-DealPulse solves this by pairing a relational operational database with isolated, evolving Hindsight memory banks per deal.
+</div>
 
 ---
 
-## Key Features
+## Overview
 
-- **Chat-First Memory Workspace (`/workspace`):** Focused two-column interface pairing **DealPulse Sales Chat** (with 6 quick-action prompts, Ask vs. Log & Retain mode switching, and an inline Before/After Memory Proof drawer) with a live **Hindsight Memory Inspector** that updates immediately after recall, chat, retention, or retry operations.
-- **Full Pipeline & Deal Management (`/deals`, `/deals/[id]`):** Manage active opportunities, stages, deal values, stakeholders, next actions, and per-deal Hindsight bank status.
-- **Interaction Logger (`/interactions`):** Record structured calls, pricing discussions, security reviews, and email threads. Separates local SQLite persistence from confirmed Hindsight `retain()` synchronization, with explicit failure and retry states.
-- **Memory Intelligence Inspector (`/memory`):** Inspect each deal's Hindsight bank ID, last retain/recall timestamps, operation audit logs, entity observations, and run manual `recall()` queries.
-- **Before-vs-After Memory Comparison (`/intelligence`):** Side-by-side evaluation comparing an isolated stateless baseline bank (fed only the latest interaction) against the deal's persistent Hindsight bank, plus a signal coverage table showing what the stateless agent missed.
-- **Five Memory-Grounded Sales Intelligence Tools (`/intelligence`):**
-  1. **Deal Briefing**
-  2. **Objection Analysis**
-  3. **Follow-up Generator**
-  4. **Competitor Intelligence**
-  5. **Next Best Action**
-- **Activity Timeline & Observability:** Tracks every `bank_verify`, `retain`, `recall`, `reflect`, and `baseline_reflect` operation in SQLite (`memory_operations` and `activity_events`).
+B2B sales representatives manage dozens of multi-month opportunities simultaneously. Across discovery calls, pricing reviews, security questionnaires, and email threads, critical context gets lost:
+
+- Earlier **budget caps** and seat structures get forgotten before the next proposal.
+- **Security gatekeepers** (SOC 2 Type II, Okta SAML SSO, regional data residency) stall legal redlines when missed.
+- **Stateless AI assistants** treat meeting five like meeting one, generating generic advice because they lack durable account memory.
+
+**DealPulse** pairs a relational operational database with **isolated per-deal Hindsight memory banks** (`dealpulse-deal-<id>`). Every interaction is captured, retained, recalled with verifiable citations, and reflected into grounded strategy—and proven side-by-side against a stateless baseline.
 
 ---
 
-## Technology Stack
+## Live Workspace & Before/After Proof
 
-- **Framework:** Next.js 16.5.3 (App Router, Turbopack, React 19.3)
-- **Language:** TypeScript (strict mode)
-- **Styling & Icons:** Tailwind CSS v4, Lucide React
-- **Validation:** Zod v4
-- **Persistent App Database:** SQLite via Node.js built-in `node:sqlite` (`DatabaseSync` with WAL mode)
-- **Persistent AI Memory:** Official `@vectorize-io/hindsight-client` (`v1.3.2`)
-- **Testing:** Vitest (`vitest run`) + live Hindsight smoke/isolation script (`tsx scripts/test-hindsight-live.ts`)
+### Chat-First Sales Assistant + Live Hindsight Memory Inspector
+The primary workspace (`/workspace`) pairs **DealPulse Sales Chat** (left) with a live **Hindsight Memory Inspector** (right) that refreshes immediately on chat recall, interaction retention, manual queries, or retries.
+
+![DealPulse Sales Chat and Live Hindsight Memory Inspector](submission/content/assets/dashboard-workspace.png)
+
+### Side-by-Side Before vs. After Proof
+On `/intelligence` (and inline via the **Before / After Proof** drawer in Sales Chat), both columns invoke the exact same Hindsight `reflect()` engine—comparing an isolated empty baseline bank fed only the latest email against the deal's persistent Hindsight bank.
+
+![DealPulse Before vs After Hindsight Memory Comparison](submission/content/assets/before-after-intelligence.png)
+
+### Memory Intelligence Inspector
+Query raw deal memories (`recall()`), inspect consolidated entity observations, and audit every `bank_verify`, `retain`, `recall`, `reflect`, and `baseline_reflect` operation (`/memory`).
+
+![DealPulse Memory Intelligence Inspector](submission/content/assets/memory-inspector.png)
 
 ---
 
-## Architecture Overview
+## Key Capabilities
+
+| Capability | Route | Description |
+|---|---|---|
+| **Chat-First Memory Workspace** | `/workspace` | Conversational sales assistant with 6 quick prompts, **Ask vs. Log & Retain** mode switching, inline Before/After proof drawer, and a live Memory Inspector. |
+| **Before / After & 5 Sales Tools** | `/intelligence` | Side-by-side stateless vs. Hindsight comparison, historical signal-coverage matrix, plus **Deal Briefing**, **Objection Analysis**, **Follow-up Generator**, **Competitor Intelligence**, and **Next Best Action**. |
+| **Memory Intelligence Inspector** | `/memory` | Per-deal Hindsight bank diagnostics, preset/custom `recall()` queries, entity observations, and full operation audit table. |
+| **Deals Pipeline & Detail View** | `/deals`, `/deals/[id]` | Create, search, filter, and edit deals; manage stakeholders; review structured objections, competitors, commitments, and activity timeline. |
+| **Interaction Logger** | `/interactions` | Log structured interactions with explicit separation between local SQLite persistence (`unsynced`) and confirmed Hindsight retention (`synced` / `retry_required`). |
+| **System Health & Sync** | `/settings` | Safe server-side health checks (`configured`, `reachable`, `apiVersion`) and repeatable demo seed/sync triggers. |
+
+---
+
+## System Architecture
+
+DealPulse enforces a strict boundary between browser presentation (`components/**`) and server-only logic (`lib/server/**` guarded with `import "server-only"`):
 
 ```mermaid
 flowchart TD
     Rep["Sales Representative (Browser)"]
-    UI["Chat-First Workspace (components/workspace/*)"]
-    API["Server API Routes (/api/chat, /api/deals, /api/interactions, /api/memory, /api/intelligence)"]
-    Services["Server Services & Orchestration (lib/server/services/*, lib/server/orchestration/*)"]
+    UI["Client Workspace (components/workspace/*)"]
+    API["Next.js App Router API (/api/chat, /api/deals, /api/interactions, /api/memory, /api/intelligence)"]
+    Services["Backend Services & Orchestrator (lib/server/services/*, lib/server/orchestration/*)"]
     LLM["Server LLM Provider Abstraction (lib/server/llm/*)"]
     DB[("SQLite Repositories (lib/server/db/sqlite.ts, lib/server/repositories/*)")]
-    HS["Server-Only Hindsight Layer (lib/server/hindsight/*)"]
-    Cloud["Hindsight Cloud API"]
+    HS["Server-Only Hindsight SDK Layer (lib/server/hindsight/*)"]
+    Cloud["Hindsight Cloud API (api.hindsight.vectorize.io)"]
     DealBank[("Per-Deal Bank: dealpulse-deal-<id>")]
     BaselineBank[("Ephemeral Baseline Bank: dealpulse-baseline-<uuid>")]
 
@@ -82,118 +94,158 @@ flowchart TD
 
 ---
 
-## Application Database vs. Hindsight Responsibilities
+## Hindsight Memory Design
+
+### 1. Per-Deal Memory Bank Isolation (`lib/server/hindsight/banks.ts`)
+- Every deal resolves server-side to a deterministic bank ID: `dealpulse-deal-<id>`.
+- Client requests never supply arbitrary bank IDs.
+- `ensureDealBank()` verifies bank existence via `getBankConfig(bankId)` before calling `createBank()` with deal-specific `retainMission` and `reflectMission`.
+
+### 2. Separation of Operational State vs. Semantic Memory
 
 | Layer | Responsibility |
 |---|---|
-| **SQLite (`lib/server/db/sqlite.ts`)** | Deal records, stages, values, stakeholders, interaction metadata, chat message history (`chat_messages`), memory bank ID mappings (`hindsight_bank_id`), `memory_sync_status`, `memory_operations` audit logs, `recommendations` history, and `activity_events`. |
-| **Hindsight (`lib/server/hindsight/*`)** | Persistent semantic memory (`retain()`), multi-strategy retrieval (`recall()`), entity observation synthesis, and memory-grounded generation (`reflect()`). |
+| **SQLite (`lib/server/db/sqlite.ts`)** | Deals, stages, values, stakeholders, interaction records, `chat_messages`, `hindsight_bank_id` mappings, `memory_sync_status`, `memory_operations` audit logs, `recommendations`, and `activity_events`. |
+| **Hindsight (`lib/server/hindsight/*`)** | Fact extraction (`retain()`), multi-strategy retrieval (`recall()`), entity observation consolidation, and memory-grounded synthesis (`reflect()`). |
+
+### 3. Truthful Retain, Recall & Chat Flows
+- **Retain (`lib/server/hindsight/retain.ts`):** Interactions are saved to SQLite first as `unsynced` and marked `synced` only when `client.retain()` confirms `success === true`. Failures preserve unsaved user input and enable safe retries via `POST /api/interactions/[id]/retry`.
+- **Chat (`lib/server/services/chat.service.ts`):** User questions trigger `recall()` + `SalesIntelligenceProvider.generate()` (defaulting to `HindsightReflectProvider`, with optional `ExternalOpenAICompatibleProvider` fallback via `LLM_API_KEY`) without polluting the deal bank with question text.
+- **Before vs. After (`lib/server/orchestration/dealpulse-agent.ts`):** Runs `reflectStatelessBaseline()` against a temporary empty bank (`dealpulse-baseline-<id>-<uuid>`, deleted in `finally`) alongside `reflectWithDealMemory()` on `dealpulse-deal-<id>`.
 
 ---
 
-## Hindsight Memory Architecture & Isolation
+## API Reference
 
-### 1. Server-Only Initialization (`lib/server/config/env.ts`, `lib/server/hindsight/client.ts`)
-- Environment variables are validated centrally with Zod inside `lib/server/config/env.ts` (`import "server-only"`).
-- `HindsightClient` is instantiated lazily once on the server using `HINDSIGHT_API_URL` and `HINDSIGHT_API_KEY`.
-- Client components (`components/**`) never import `lib/server/*`, `@vectorize-io/hindsight-client`, `node:sqlite`, or `process.env`.
-- `lib/server/hindsight/errors.ts` redacts any credential patterns before returning error details to the UI.
-
-### 2. Per-Deal Memory Bank Isolation (`lib/server/hindsight/banks.ts`)
-- Every deal maps deterministically to a unique bank: `dealpulse-deal-<id>`.
-- `ensureDealBank()` verifies bank existence via `getBankConfig(bankId)` before creating it with `createBank(bankId, { reflectMission, retainMission, enableObservations: true })`.
-- `retainInteractionMemory()` and `recallDealMemories()` always resolve the bank ID from SQLite on the server—never trusting client-supplied bank IDs.
-
-### 3. Retain Workflow (`lib/server/hindsight/retain.ts`)
-1. Validates the request with Zod (`lib/server/validation/schemas.ts`).
-2. Persists the interaction in SQLite with `memory_sync_status = 'unsynced'`.
-3. Formats structured interaction fields (notes, objections, pricing constraints, competitors, stakeholders, commitments, outcome, next action).
-4. Calls `client.retain(bankId, content, { documentId, operationId, updateMode: "replace", metadata, tags })`.
-5. Only marks `memory_sync_status = 'synced'` when Hindsight confirms `result.success === true`. Failures transition the interaction to `failed` or `retry_required` and preserve user input for safe retry via `POST /api/interactions/[id]/retry`.
-
-### 4. Recall, Chat & Reflect Workflows (`lib/server/services/chat.service.ts`, `lib/server/llm/provider.ts`)
-- `POST /api/chat` distinguishes user questions from interaction logging: questions execute `recall()` + `SalesIntelligenceProvider.generate()` (defaulting to `HindsightReflectProvider`, with optional `ExternalOpenAICompatibleProvider` fallback when `LLM_API_KEY` is set) without retaining questions as deal facts.
-- `recallDealMemories()` calls `client.recall(bankId, query, { budget, maxTokens, includeEntities: true, includeSourceFacts: true })` and logs latency, result count, and operation status.
-- `reflectWithDealMemory()` calls `client.reflect(bankId, query, { context, budget, includeFacts: true })` and preserves `based_on.memories` citations.
-
-### 5. Before-vs-After Methodology (`lib/server/orchestration/dealpulse-agent.ts`)
-- **Left (Without Memory):** Provisions a fresh ephemeral bank (`dealpulse-baseline-<id>-<uuid>`), executes `client.reflect()` with **only** the single selected interaction in `context`, and deletes the ephemeral bank in a `finally` block.
-- **Right (With Hindsight Memory):** Executes `client.recall()` and `client.reflect()` against the persistent `dealpulse-deal-<id>` bank containing all previously retained interactions.
-- Both paths use the exact same `reflect()` engine and query structure for an apples-to-apples comparison.
+| Endpoint | Method | Responsibility |
+|---|---|---|
+| `/api/chat` | `GET`, `POST` | Fetch deal chat history or process a memory-grounded sales chat turn |
+| `/api/deals` | `GET`, `POST` | List/filter deals with memory stats or create a deal + verify its bank |
+| `/api/deals/[id]` | `GET`, `PATCH` | Retrieve full deal workspace context or update deal fields |
+| `/api/deals/[id]/stakeholders` | `POST` | Add a stakeholder to a deal |
+| `/api/deals/[id]/sync` | `POST` | Retain all pending/failed interactions for a deal |
+| `/api/interactions` | `GET`, `POST` | List recent interactions or log + retain an interaction |
+| `/api/interactions/[id]/retry` | `POST` | Retry Hindsight retention for a failed/unsynced interaction |
+| `/api/memory/recall` | `POST` | Run a manual Hindsight `recall()` query against a deal bank |
+| `/api/memory/operations` | `GET` | Fetch sanitized `memory_operations` audit logs |
+| `/api/memory/seed` | `POST` | Seed the 3 illustrative deals and retain them if credentials exist |
+| `/api/intelligence/compare` | `POST` | Execute the live Before vs. After comparison |
+| `/api/intelligence/tools` | `POST` | Run one of the 5 memory-grounded sales intelligence tools |
+| `/api/health` | `GET` | Safe status check (database, Hindsight reachability, credential booleans) |
 
 ---
 
-## Environment Configuration
+## Repository Structure
 
-Copy `.env.example` to `.env.local` and supply your Hindsight Cloud API key:
-
-```bash
-cp .env.example .env.local
+```text
+app/
+  api/                    # Next.js App Router HTTP endpoints
+  workspace/              # Chat-first Sales Assistant + Live Memory Inspector
+  deals/                  # Pipeline directory and /deals/[id] workspace
+  interactions/           # Structured interaction logger
+  intelligence/           # Before/After comparison + 5 intelligence tools
+  memory/                 # Dedicated Memory Intelligence Inspector
+  settings/               # Safe health diagnostics and seed/sync controls
+components/
+  workspace/              # Chat-first UI (SalesChat, ChatComposer, MemoryInspector)
+  deals/                  # Deal directory & detail panels
+  interactions/           # Interaction logger form
+  intelligence/           # Before/After & sales tools UI
+  memory/                 # Standalone inspector UI
+  settings/               # Health status UI
+  layout/ & ui/           # Wordmark, responsive shell, badges, skeletons
+lib/
+  server/
+    config/env.ts         # Server-only Zod environment configuration
+    db/sqlite.ts          # node:sqlite WAL connection & schema initialization
+    hindsight/            # Server-only Hindsight client, banks, retain, recall, reflect, health, errors
+    llm/                  # SalesIntelligenceProvider abstraction & prompt builders
+    orchestration/        # Before/After & intelligence tool orchestration
+    repositories/         # Deals, interactions, chat, memory_operations, activity SQLite repos
+    services/             # Chat, deal, interaction, and memory application services
+    validation/           # Zod request schemas
+data/seed-deals.ts        # Idempotent 3-deal synthetic demo dataset
+scripts/
+  seed.ts                 # CLI seed & retain script
+  test-hindsight-live.ts  # Live Hindsight Cloud smoke & cross-deal isolation test
+tests/dealpulse.test.ts   # Boundary, validation, database, API, and orchestration tests
+types/                    # Shared TypeScript interfaces
+submission/               # Content drafts, video scripts, screenshots, and checklists
 ```
 
-```env
-HINDSIGHT_API_URL=https://api.hindsight.vectorize.io
-HINDSIGHT_API_KEY=
-
-DATABASE_URL=./data/dealpulse.db
-```
-
-> **Security:** Never commit `.env.local`, print `HINDSIGHT_API_KEY`, or expose credentials via `NEXT_PUBLIC_*` variables.
-
 ---
 
-## Local Setup, Seeding & Testing
+## Getting Started
 
 ### 1. Install dependencies
 ```bash
 npm install
 ```
 
-### 2. Seed illustrative demo deals
-The SQLite schema is initialized automatically on first access (`lib/database/db.ts`). Run the repeatable seed script:
+### 2. Configure environment variables
+```bash
+cp .env.example .env.local
+```
+
+Edit `.env.local`:
+```env
+HINDSIGHT_API_URL=https://api.hindsight.vectorize.io
+HINDSIGHT_API_KEY=your_hindsight_api_key_here
+
+DATABASE_URL=./data/dealpulse.db
+
+# Optional external OpenAI-compatible LLM fallback (defaults to Hindsight reflect)
+LLM_API_KEY=
+LLM_BASE_URL=
+LLM_MODEL=
+```
+
+> **Security:** `.env.local` and `data/*.db*` are excluded by `.gitignore`. Never commit API keys or expose credentials via `NEXT_PUBLIC_*`.
+
+### 3. Seed demo deals & retain into Hindsight Cloud
 ```bash
 npm run seed
 ```
-This creates three illustrative B2B deals (marked `Illustrative` in the UI):
-1. **Helios Grid Analytics** (`deal-helios-grid`) — Primary acceptance scenario with 3 interactions:
-   - *Interaction 1 (Pricing):* Rejected $225k/yr package; hard $165k/yr board cap; requested 40-seat phased tier.
-   - *Interaction 2 (Security & Competitors):* Evaluating Snowflake Cortex & Databricks LakehouseIQ; CISO Arjun Mehta requires SOC 2 Type II, Okta SAML SSO, and EU/India residency.
-   - *Interaction 3 (Revised Proposal):* Short email requesting a revised proposal for Thursday's Q1 executive committee.
-2. **Vanguard BioLabs** (`deal-vanguard-biolabs`) — Clinical trial informatics deal with HIPAA BAA & Veeva Vault constraints.
-3. **Northstar Freight Systems** (`deal-northstar-freight`) — Fleet telemetry pilot with `<120ms` webhook SLA & Q2 IT freeze.
+This idempotently creates three clearly labeled **Illustrative** B2B deals—including the **Helios Grid Analytics** acceptance scenario (`$165,000` budget ceiling, `Snowflake Cortex` / `Databricks LakehouseIQ` evaluation, and CISO `SOC 2 Type II` + `SAML SSO` requirements)—and retains all 6 interactions into their isolated Hindsight banks when `HINDSIGHT_API_KEY` is configured.
 
-If `HINDSIGHT_API_KEY` is configured in `.env.local`, `npm run seed` also retains all 6 sample interactions into their isolated Hindsight banks. If unconfigured, interactions remain honestly labeled `Not Retained` until synced.
-
-### 3. Run the application
+### 4. Start the development server
 ```bash
 npm run dev
 ```
-Open `http://localhost:3000`.
-
-### 4. Run automated checks
-```bash
-npx tsc --noEmit
-npm test
-npm run lint
-npm run build
-```
-
-### 5. Run the live Hindsight smoke & cross-deal isolation test
-Requires `HINDSIGHT_API_KEY` in `.env.local` or shell environment:
-```bash
-npm run test:live
-```
-`scripts/test-hindsight-live.ts` creates two isolated test banks (`bankA` and `bankB`), retains a unique synthetic fact into `bankA`, polls `recall()` until retrievable, verifies `bankB` returns zero facts from `bankA`, verifies `reflect()`, and cleans up both test banks.
+Visit `http://localhost:3000` (landing) or `http://localhost:3000/workspace` (Sales Chat + Memory Inspector).
 
 ---
 
-## Band Desktop Usage
+## Automated Tests & Live Verification
 
-See [`submission/BAND_DESKTOP_CHECKLIST.md`](submission/BAND_DESKTOP_CHECKLIST.md) for verified local daemon/CLI diagnostics and per-member completion tracking.
+```bash
+npx tsc --noEmit   # Strict TypeScript check
+npm test           # Vitest suite (10/10 passing: boundary checks, Zod, SQLite, API routes, mocked Hindsight)
+npm run lint       # ESLint check
+npm run build      # Production Next.js Turbopack build
+npm run test:live  # Live Hindsight Cloud smoke + cross-deal isolation test
+```
+
+### Live Hindsight Cloud Test Coverage (`npm run test:live`)
+`scripts/test-hindsight-live.ts` verifies against the live Hindsight Cloud API (`api_version=1.3.0`):
+1. `getVersion()` connectivity check.
+2. Creation of two isolated test banks (`bankA` and `bankB`).
+3. Retaining a unique synthetic fact into `bankA`.
+4. Polling `recall()` on `bankA` until the retained fact is retrieved.
+5. Querying `bankB` and asserting `0` leaked facts from `bankA`.
+6. Running `reflect()` on `bankA` with `based_on` fact citations, followed by cleanup of both test banks.
+
+---
+
+## Band Desktop & Submission Materials
+
+- Band Desktop verification & per-member status: [submission/BAND_DESKTOP_CHECKLIST.md](submission/BAND_DESKTOP_CHECKLIST.md)
+- Master submission checklist: [submission/checklist.md](submission/checklist.md)
+- Technical article, LinkedIn, Reddit, and demo video assets: [submission/content/](submission/content/) and [submission/video/](submission/video/)
 
 ---
 
 ## Known Limitations
 
-- **Hosted SQLite Persistence:** Local SQLite (`./data/dealpulse.db`) is durable across local restarts and ideal for local/VPS execution, but ephemeral serverless deployments (without a persistent volume) do not preserve local filesystem writes across cold restarts.
-- **Live Hindsight Credential Requirement:** When `HINDSIGHT_API_KEY` is absent, DealPulse intentionally refuses to fabricate memories or mock `reflect()` answers; live retention, recall, and before/after comparisons require valid Hindsight Cloud credentials (and a configured LLM provider on the Hindsight account for `reflect()`).
+- **Ephemeral Serverless Hosting & SQLite:** `./data/dealpulse.db` uses Node.js `node:sqlite` WAL storage, which persists across local or VM/container restarts with a mounted disk, but would reset on stateless serverless platforms without an attached volume or managed Postgres/LibSQL database.
+- **Live Credential Requirement:** When `HINDSIGHT_API_KEY` is missing, DealPulse intentionally surfaces explicit `Not Retained` / `Key Missing` states rather than fabricating AI memory or faking recommendations.
