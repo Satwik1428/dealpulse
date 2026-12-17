@@ -237,14 +237,6 @@ npm run test:live  # Live Hindsight Cloud smoke + cross-deal isolation test
 
 ---
 
-## Band Desktop & Submission Materials
-
-- Band Desktop verification & per-member status: [submission/BAND_DESKTOP_CHECKLIST.md](submission/BAND_DESKTOP_CHECKLIST.md)
-- Master submission checklist: [submission/checklist.md](submission/checklist.md)
-- Technical article, LinkedIn, Reddit, and demo video assets: [submission/content/](submission/content/) and [submission/video/](submission/video/)
-
----
-
 ## Known Limitations
 
 - **Ephemeral Serverless Hosting & SQLite:** `./data/dealpulse.db` uses Node.js `node:sqlite` WAL storage, which persists across local or VM/container restarts with a mounted disk, but would reset on stateless serverless platforms without an attached volume or managed Postgres/LibSQL database.
