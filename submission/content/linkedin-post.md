@@ -7,6 +7,6 @@ Four decisions that made it reliable:
 3. Idempotent retries via `documentId` + `operationId` plus an audit log for `recall()` and `reflect()`.
 4. Before vs. After: an empty baseline bank sees only today's email; the deal bank recalls the $165k cap, Snowflake Cortex rivalry, and SOC 2 gate.
 
-Repo: [INSERT_GITHUB_REPO_URL]
+Repo: https://github.com/mohithreddy-git/dealpulse
 
 #AIAgents #AgentMemory #Hindsight #LLM

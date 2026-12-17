@@ -14,7 +14,7 @@ What this walkthrough covers:
 3:00 — Key engineering takeaways
 
 Links:
-- DealPulse GitHub Repository: [INSERT_GITHUB_REPO_URL]
+- DealPulse GitHub Repository: https://github.com/mohithreddy-git/dealpulse
 - Technical Article: [INSERT_PUBLISHED_ARTICLE_URL]
 - Hindsight GitHub: https://github.com/vectorize-io/hindsight
 - Hindsight Documentation: https://hindsight.vectorize.io/
