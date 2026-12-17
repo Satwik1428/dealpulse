@@ -15,10 +15,10 @@
 - [x] Per-deal isolated banks (`dealpulse-deal-<id>`) verified via `getBankConfig()` / `createBank()`
 - [x] `retain()`, `recall()`, `reflect()`, error classification, and safe retry implemented
 - [x] Ephemeral isolated baseline bank used for stateless side of Before/After comparison
-- [ ] **Manual User Action:** Add live `HINDSIGHT_API_KEY` to `.env.local`
-- [ ] **Manual User Action:** Run `npm run test:live` and verify exit code `0`
-- [ ] **Manual User Action:** Run `npm run seed` (or click Sync in UI) so all 3 demo deals show `Retained in Hindsight`
-- [ ] **Manual User Action:** Capture live screenshots of Before/After comparison & Memory Recall with real Hindsight output
+- [x] **Verified:** `HINDSIGHT_API_KEY` configured in `.env.local` (git-ignored)
+- [x] **Verified:** `npm run test:live` exited `0` (API `v1.3.0`, `retain`, `recall`, cross-deal isolation `0` leaks, `reflect`)
+- [x] **Verified:** `npm run seed` retained all 6 sample interactions across 3 isolated banks (`retainedCount: 6, failedCount: 0`)
+- [x] **Verified:** Captured live screenshots in `submission/content/assets/` showing live Sales Chat, Memory Recall (`32` snippets / `19` entities), and Before/After `reflect()` comparison (`32` citations)
 
 ## 3. Technical Quality Checks
 - [x] TypeScript (`npx tsc --noEmit`) passes with 0 errors

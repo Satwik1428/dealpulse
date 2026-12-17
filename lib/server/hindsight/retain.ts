@@ -101,7 +101,6 @@ export async function retainInteractionMemory(
       timestamp: interaction.interactionDate,
       context: `DealPulse ${interaction.interactionType} for ${deal.company} (${deal.name})`,
       documentId: interaction.id,
-      operationId,
       updateMode: "replace",
       metadata: {
         deal_id: deal.id,
