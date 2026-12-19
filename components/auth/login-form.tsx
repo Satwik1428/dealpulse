@@ -4,10 +4,41 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { LogIn, RefreshCw } from "lucide-react";
 
+export function getSafePostLoginRedirect(candidate: string | null): string {
+  if (!candidate) return "/workspace";
+  if (
+    !candidate.startsWith("/") ||
+    candidate.startsWith("//") ||
+    candidate.includes("\\") ||
+    /\s|[\u0000-\u001f\u007f]/.test(candidate)
+  ) {
+    return "/workspace";
+  }
+
+  try {
+    const decoded = decodeURIComponent(candidate);
+    if (
+      decoded.startsWith("//") ||
+      decoded.includes("\\") ||
+      /\s|[\u0000-\u001f\u007f]/.test(decoded)
+    ) {
+      return "/workspace";
+    }
+
+    const url = new URL(candidate, "https://dealpulse.local");
+    if (url.origin !== "https://dealpulse.local" || !url.pathname.startsWith("/")) {
+      return "/workspace";
+    }
+    return candidate;
+  } catch {
+    return "/workspace";
+  }
+}
+
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const requestedNext = searchParams.get("next") || "/workspace";
+  const requestedNext = getSafePostLoginRedirect(searchParams.get("next"));
   const reason = searchParams.get("reason");
 
   const [token, setToken] = useState("");
@@ -36,7 +67,7 @@ export function LoginForm() {
         return;
       }
 
-      router.replace(requestedNext.startsWith("/") ? requestedNext : "/workspace");
+      router.replace(requestedNext);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed.");
